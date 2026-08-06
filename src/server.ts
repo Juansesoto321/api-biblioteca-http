@@ -284,6 +284,30 @@ async function handleUpdateBook(
   sendJson(response, 200, { data: book });
 }
 
+function handleDeleteBook(response: ServerResponse, rawId: string): void {
+  const id = parseBookId(rawId);
+  if (id === null) {
+    sendJson(response, 400, {
+      error: "VALIDATION_ERROR",
+      message: "El identificador debe ser un número entero positivo",
+    });
+    return;
+  }
+
+  const index = books.findIndex((item) => item.id === id);
+  if (index === -1) {
+    sendJson(response, 404, {
+      error: "BOOK_NOT_FOUND",
+      message: "No existe un libro con el identificador solicitado",
+    });
+    return;
+  }
+
+  books.splice(index, 1);
+  response.writeHead(204);
+  response.end();
+}
+
 function handleListBooks(
   response: ServerResponse,
   searchParams: URLSearchParams,
@@ -356,6 +380,12 @@ const server = createServer(async (request, response) => {
     // PATCH /api/books/:bookId  ->  actualización parcial
     if (method === "PATCH" && bookIdMatch) {
       await handleUpdateBook(request, response, rawId);
+      return;
+    }
+
+    // DELETE /api/books/:bookId  ->  eliminar un libro
+    if (method === "DELETE" && bookIdMatch) {
+      handleDeleteBook(response, rawId);
       return;
     }
 
