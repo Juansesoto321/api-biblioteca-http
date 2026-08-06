@@ -1,0 +1,265 @@
+EVIDENCIAS DE PRUEBAS MANUALES - API Biblioteca
+Generado: Thu Aug  6 09:50:17 HPS 2026
+========================================
+### Health check (200)
+$ curl -s -i http://localhost:3000/api/health
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"status":"ok","booksInMemory":2,"timestamp":"2026-08-06T14:50:17.541Z"}
+----------------------------------------
+### Listado completo (200)
+$ curl -s -i http://localhost:3000/api/books
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"data":[{"id":1,"title":"Clean Code","author":"Robert C. Martin","publicationYear":2008,"available":true},{"id":2,"title":"The Pragmatic Programmer","author":"Andrew Hunt y David Thomas","publicationYear":1999,"available":false}],"total":2}
+----------------------------------------
+### Filtro por autor 'martin' (200, parcial e insensible)
+$ curl -s -i 'http://localhost:3000/api/books?author=martin'
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"data":[{"id":1,"title":"Clean Code","author":"Robert C. Martin","publicationYear":2008,"available":true}],"total":1}
+----------------------------------------
+### Filtro available=true (200)
+$ curl -s -i 'http://localhost:3000/api/books?available=true'
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"data":[{"id":1,"title":"Clean Code","author":"Robert C. Martin","publicationYear":2008,"available":true}],"total":1}
+----------------------------------------
+### Filtro available=abc (400)
+$ curl -s -i 'http://localhost:3000/api/books?available=abc'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El filtro available solo acepta los valores true o false"}
+----------------------------------------
+### Detalle id=1 (200)
+$ curl -s -i http://localhost:3000/api/books/1
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"data":{"id":1,"title":"Clean Code","author":"Robert C. Martin","publicationYear":2008,"available":true}}
+----------------------------------------
+### Detalle id=999 inexistente (404)
+$ curl -s -i http://localhost:3000/api/books/999
+HTTP/1.1 404 Not Found
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"BOOK_NOT_FOUND","message":"No existe un libro con el identificador solicitado"}
+----------------------------------------
+### Detalle id=abc invalido (400)
+$ curl -s -i http://localhost:3000/api/books/abc
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El identificador debe ser un número entero positivo"}
+----------------------------------------
+### Detalle id=0 invalido (400)
+$ curl -s -i http://localhost:3000/api/books/0
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El identificador debe ser un número entero positivo"}
+----------------------------------------
+### Crear libro valido (201)
+$ curl -s -i -X POST http://localhost:3000/api/books -H 'Content-Type: application/json' -d '{"title":"Refactoring","author":"Martin Fowler","publicationYear":1999,"available":true}'
+HTTP/1.1 201 Created
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"data":{"id":3,"title":"Refactoring","author":"Martin Fowler","publicationYear":1999,"available":true}}
+----------------------------------------
+### POST sin title (400)
+$ curl -s -i -X POST http://localhost:3000/api/books -H 'Content-Type: application/json' -d '{"author":"X","publicationYear":2000,"available":true}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El campo title es obligatorio"}
+----------------------------------------
+### POST publicationYear como texto (400)
+$ curl -s -i -X POST http://localhost:3000/api/books -H 'Content-Type: application/json' -d '{"title":"A","author":"B","publicationYear":"1999","available":true}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El campo publicationYear debe ser un entero entre 1450 y 2026"}
+----------------------------------------
+### POST available como texto (400)
+$ curl -s -i -X POST http://localhost:3000/api/books -H 'Content-Type: application/json' -d '{"title":"A","author":"B","publicationYear":1999,"available":"si"}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El campo available debe ser un valor booleano"}
+----------------------------------------
+### POST con id del cliente (400)
+$ curl -s -i -X POST http://localhost:3000/api/books -H 'Content-Type: application/json' -d '{"id":50,"title":"A","author":"B","publicationYear":1999,"available":true}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El campo id no debe enviarse; el servidor lo genera"}
+----------------------------------------
+### POST JSON mal formado (400)
+$ curl -s -i -X POST http://localhost:3000/api/books -H 'Content-Type: application/json' -d '{"title":'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"INVALID_JSON","message":"El body contiene un JSON inválido"}
+----------------------------------------
+### PATCH parcial available (200)
+$ curl -s -i -X PATCH http://localhost:3000/api/books/1 -H 'Content-Type: application/json' -d '{"available":false}'
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"data":{"id":1,"title":"Clean Code","author":"Robert C. Martin","publicationYear":2008,"available":false}}
+----------------------------------------
+### PATCH body vacio (400)
+$ curl -s -i -X PATCH http://localhost:3000/api/books/1 -H 'Content-Type: application/json' -d '{}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"Debe enviar al menos un campo permitido para actualizar"}
+----------------------------------------
+### PATCH intentando modificar id (400)
+$ curl -s -i -X PATCH http://localhost:3000/api/books/1 -H 'Content-Type: application/json' -d '{"id":9}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El campo id no se puede modificar"}
+----------------------------------------
+### PATCH campo no permitido (400)
+$ curl -s -i -X PATCH http://localhost:3000/api/books/1 -H 'Content-Type: application/json' -d '{"foo":1}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"VALIDATION_ERROR","message":"El campo foo no está permitido en la actualización"}
+----------------------------------------
+### PATCH id inexistente (404)
+$ curl -s -i -X PATCH http://localhost:3000/api/books/999 -H 'Content-Type: application/json' -d '{"available":true}'
+HTTP/1.1 404 Not Found
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"BOOK_NOT_FOUND","message":"No existe un libro con el identificador solicitado"}
+----------------------------------------
+### DELETE id=2 (204 sin body)
+$ curl -s -i -X DELETE http://localhost:3000/api/books/2
+HTTP/1.1 204 No Content
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+
+----------------------------------------
+### DELETE id=2 de nuevo (404)
+$ curl -s -i -X DELETE http://localhost:3000/api/books/2
+HTTP/1.1 404 Not Found
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"BOOK_NOT_FOUND","message":"No existe un libro con el identificador solicitado"}
+----------------------------------------
+### GET id=2 tras borrar (404)
+$ curl -s -i http://localhost:3000/api/books/2
+HTTP/1.1 404 Not Found
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"BOOK_NOT_FOUND","message":"No existe un libro con el identificador solicitado"}
+----------------------------------------
+### Ruta desconocida (404)
+$ curl -s -i http://localhost:3000/api/otra-cosa
+HTTP/1.1 404 Not Found
+Content-Type: application/json; charset=utf-8
+Date: Thu, 06 Aug 2026 14:50:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"error":"ROUTE_NOT_FOUND","message":"La ruta solicitada no existe","method":"GET","path":"/api/otra-cosa"}
+----------------------------------------
