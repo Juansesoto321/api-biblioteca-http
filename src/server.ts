@@ -54,6 +54,40 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString("utf-8"));
 }
 
+// Coincide con /api/books/<segmento> y captura el identificador crudo.
+const BOOK_ID_ROUTE = /^\/api\/books\/([^/]+)$/;
+
+// Un id válido es un entero positivo sin ceros a la izquierda ni signos.
+function parseBookId(segment: string): number | null {
+  if (!/^[1-9]\d*$/.test(segment)) {
+    return null;
+  }
+  const id = Number(segment);
+  return Number.isInteger(id) ? id : null;
+}
+
+function handleGetBook(response: ServerResponse, rawId: string): void {
+  const id = parseBookId(rawId);
+  if (id === null) {
+    sendJson(response, 400, {
+      error: "VALIDATION_ERROR",
+      message: "El identificador debe ser un número entero positivo",
+    });
+    return;
+  }
+
+  const book = books.find((item) => item.id === id);
+  if (!book) {
+    sendJson(response, 404, {
+      error: "BOOK_NOT_FOUND",
+      message: "No existe un libro con el identificador solicitado",
+    });
+    return;
+  }
+
+  sendJson(response, 200, { data: book });
+}
+
 function handleListBooks(
   response: ServerResponse,
   searchParams: URLSearchParams,
@@ -105,6 +139,15 @@ const server = createServer(async (request, response) => {
     // GET /api/books  ->  listado con filtros opcionales author y available
     if (method === "GET" && pathname === "/api/books") {
       handleListBooks(response, searchParams);
+      return;
+    }
+
+    const bookIdMatch = BOOK_ID_ROUTE.exec(pathname);
+    const rawId = bookIdMatch?.[1] ?? "";
+
+    // GET /api/books/:bookId  ->  detalle de un libro
+    if (method === "GET" && bookIdMatch) {
+      handleGetBook(response, rawId);
       return;
     }
 
