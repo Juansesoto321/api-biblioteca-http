@@ -54,6 +54,36 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString("utf-8"));
 }
 
+function handleListBooks(
+  response: ServerResponse,
+  searchParams: URLSearchParams,
+): void {
+  let result = [...books];
+
+  const author = searchParams.get("author");
+  if (author !== null) {
+    const needle = author.trim().toLowerCase();
+    result = result.filter((book) =>
+      book.author.toLowerCase().includes(needle),
+    );
+  }
+
+  const availableParam = searchParams.get("available");
+  if (availableParam !== null) {
+    if (availableParam !== "true" && availableParam !== "false") {
+      sendJson(response, 400, {
+        error: "VALIDATION_ERROR",
+        message: "El filtro available solo acepta los valores true o false",
+      });
+      return;
+    }
+    const wantAvailable = availableParam === "true";
+    result = result.filter((book) => book.available === wantAvailable);
+  }
+
+  sendJson(response, 200, { data: result, total: result.length });
+}
+
 const server = createServer(async (request, response) => {
   try {
     const method = request.method ?? "GET";
@@ -72,8 +102,13 @@ const server = createServer(async (request, response) => {
       return;
     }
 
-    // TODO: implementar los endpoints de libros.
-    // Utilice method, pathname, searchParams y readJsonBody().
+    // GET /api/books  ->  listado con filtros opcionales author y available
+    if (method === "GET" && pathname === "/api/books") {
+      handleListBooks(response, searchParams);
+      return;
+    }
+
+    // TODO: implementar el resto de endpoints de libros.
     sendJson(response, 404, {
       error: "ROUTE_NOT_FOUND",
       message: "La ruta solicitada no existe",
