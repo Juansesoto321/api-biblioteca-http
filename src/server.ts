@@ -54,6 +54,86 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString("utf-8"));
 }
 
+const MIN_PUBLICATION_YEAR = 1450;
+const CURRENT_YEAR = new Date().getFullYear();
+
+type ValidationResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; message: string };
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// Genera un id único mayor que cualquiera existente, incluso tras eliminaciones.
+function nextBookId(): number {
+  return books.reduce((max, book) => Math.max(max, book.id), 0) + 1;
+}
+
+function validateNewBook(body: unknown): ValidationResult<Omit<Book, "id">> {
+  if (!isPlainObject(body)) {
+    return { ok: false, message: "El cuerpo debe ser un objeto JSON válido" };
+  }
+  if ("id" in body) {
+    return {
+      ok: false,
+      message: "El campo id no debe enviarse; el servidor lo genera",
+    };
+  }
+
+  const { title, author, publicationYear, available } = body;
+
+  if (typeof title !== "string" || title.trim() === "") {
+    return { ok: false, message: "El campo title es obligatorio" };
+  }
+  if (typeof author !== "string" || author.trim() === "") {
+    return { ok: false, message: "El campo author es obligatorio" };
+  }
+  if (
+    typeof publicationYear !== "number" ||
+    !Number.isInteger(publicationYear) ||
+    publicationYear < MIN_PUBLICATION_YEAR ||
+    publicationYear > CURRENT_YEAR
+  ) {
+    return {
+      ok: false,
+      message: `El campo publicationYear debe ser un entero entre ${MIN_PUBLICATION_YEAR} y ${CURRENT_YEAR}`,
+    };
+  }
+  if (typeof available !== "boolean") {
+    return { ok: false, message: "El campo available debe ser un valor booleano" };
+  }
+
+  return {
+    ok: true,
+    value: {
+      title: title.trim(),
+      author: author.trim(),
+      publicationYear,
+      available,
+    },
+  };
+}
+
+async function handleCreateBook(
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  const body = await readJsonBody(request);
+  const result = validateNewBook(body);
+  if (!result.ok) {
+    sendJson(response, 400, {
+      error: "VALIDATION_ERROR",
+      message: result.message,
+    });
+    return;
+  }
+
+  const book: Book = { id: nextBookId(), ...result.value };
+  books.push(book);
+  sendJson(response, 201, { data: book });
+}
+
 // Coincide con /api/books/<segmento> y captura el identificador crudo.
 const BOOK_ID_ROUTE = /^\/api\/books\/([^/]+)$/;
 
@@ -139,6 +219,12 @@ const server = createServer(async (request, response) => {
     // GET /api/books  ->  listado con filtros opcionales author y available
     if (method === "GET" && pathname === "/api/books") {
       handleListBooks(response, searchParams);
+      return;
+    }
+
+    // POST /api/books  ->  crear un libro
+    if (method === "POST" && pathname === "/api/books") {
+      await handleCreateBook(request, response);
       return;
     }
 
