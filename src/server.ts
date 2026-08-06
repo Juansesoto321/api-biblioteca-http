@@ -115,6 +115,85 @@ function validateNewBook(body: unknown): ValidationResult<Omit<Book, "id">> {
   };
 }
 
+const EDITABLE_FIELDS = [
+  "title",
+  "author",
+  "publicationYear",
+  "available",
+] as const;
+
+function validateBookPatch(
+  body: unknown,
+): ValidationResult<Partial<Omit<Book, "id">>> {
+  if (!isPlainObject(body)) {
+    return { ok: false, message: "El cuerpo debe ser un objeto JSON válido" };
+  }
+  if ("id" in body) {
+    return { ok: false, message: "El campo id no se puede modificar" };
+  }
+
+  const keys = Object.keys(body);
+  if (keys.length === 0) {
+    return {
+      ok: false,
+      message: "Debe enviar al menos un campo permitido para actualizar",
+    };
+  }
+
+  const allowed = new Set<string>(EDITABLE_FIELDS);
+  const unknownKey = keys.find((key) => !allowed.has(key));
+  if (unknownKey !== undefined) {
+    return {
+      ok: false,
+      message: `El campo ${unknownKey} no está permitido en la actualización`,
+    };
+  }
+
+  const updates: Partial<Omit<Book, "id">> = {};
+
+  if ("title" in body) {
+    const { title } = body;
+    if (typeof title !== "string" || title.trim() === "") {
+      return { ok: false, message: "El campo title no puede quedar vacío" };
+    }
+    updates.title = title.trim();
+  }
+  if ("author" in body) {
+    const { author } = body;
+    if (typeof author !== "string" || author.trim() === "") {
+      return { ok: false, message: "El campo author no puede quedar vacío" };
+    }
+    updates.author = author.trim();
+  }
+  if ("publicationYear" in body) {
+    const { publicationYear } = body;
+    if (
+      typeof publicationYear !== "number" ||
+      !Number.isInteger(publicationYear) ||
+      publicationYear < MIN_PUBLICATION_YEAR ||
+      publicationYear > CURRENT_YEAR
+    ) {
+      return {
+        ok: false,
+        message: `El campo publicationYear debe ser un entero entre ${MIN_PUBLICATION_YEAR} y ${CURRENT_YEAR}`,
+      };
+    }
+    updates.publicationYear = publicationYear;
+  }
+  if ("available" in body) {
+    const { available } = body;
+    if (typeof available !== "boolean") {
+      return {
+        ok: false,
+        message: "El campo available debe ser un valor booleano",
+      };
+    }
+    updates.available = available;
+  }
+
+  return { ok: true, value: updates };
+}
+
 async function handleCreateBook(
   request: IncomingMessage,
   response: ServerResponse,
@@ -165,6 +244,43 @@ function handleGetBook(response: ServerResponse, rawId: string): void {
     return;
   }
 
+  sendJson(response, 200, { data: book });
+}
+
+async function handleUpdateBook(
+  request: IncomingMessage,
+  response: ServerResponse,
+  rawId: string,
+): Promise<void> {
+  const id = parseBookId(rawId);
+  if (id === null) {
+    sendJson(response, 400, {
+      error: "VALIDATION_ERROR",
+      message: "El identificador debe ser un número entero positivo",
+    });
+    return;
+  }
+
+  const book = books.find((item) => item.id === id);
+  if (!book) {
+    sendJson(response, 404, {
+      error: "BOOK_NOT_FOUND",
+      message: "No existe un libro con el identificador solicitado",
+    });
+    return;
+  }
+
+  const body = await readJsonBody(request);
+  const result = validateBookPatch(body);
+  if (!result.ok) {
+    sendJson(response, 400, {
+      error: "VALIDATION_ERROR",
+      message: result.message,
+    });
+    return;
+  }
+
+  Object.assign(book, result.value);
   sendJson(response, 200, { data: book });
 }
 
@@ -234,6 +350,12 @@ const server = createServer(async (request, response) => {
     // GET /api/books/:bookId  ->  detalle de un libro
     if (method === "GET" && bookIdMatch) {
       handleGetBook(response, rawId);
+      return;
+    }
+
+    // PATCH /api/books/:bookId  ->  actualización parcial
+    if (method === "PATCH" && bookIdMatch) {
+      await handleUpdateBook(request, response, rawId);
       return;
     }
 
